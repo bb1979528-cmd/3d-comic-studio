@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>3D Comic Studio</title>
+<style>
+* {
+box-sizing: border-box;
+}
+body {
+margin: 0;
+background: #101827;
+color: white;
+font-family: Arial, sans-serif;
+}
+header {
+padding: 20px;
+background: #172337;
+border-bottom: 1px solid #34445c;
+}
+header h1 {
+margin: 0;
+font-size: 23px;
+}
+header p {
+color: #aab9cc;
+font-size: 13px;
+}
+main {
+padding: 16px;
+max-width: 850px;
+margin: auto;
+}
+.panel {
+background: #1a293e;
+padding: 17px;
+border-radius: 14px;
+margin-bottom: 16px;
+}
+h2 {
+font-size: 17px;
+}
+button, .upload {
+border: 0;
+padding: 13px;
+border-radius: 9px;
+background: #3978ed;
+color: white;
+font-weight: bold;
+cursor: pointer;
+display: inline-block;
+text-align: center;
+}
+.upload {
+width: 100%;
+margin-top: 10px;
+}
+input[type=file] {
+display: none;
+}
+#preview {
+width: 100%;
+display: none;
+margin-top: 15px;
+border-radius: 10px;
+}
+#viewer {
+width: 100%;
+height: 350px;
+border-radius: 12px;
+background: #080e18;
+overflow: hidden;
+}
+.controls {
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+margin-top: 12px;
+}
+.controls button {
+flex: 1;
+}
+.info {
+color: #aab9cc;
+font-size: 13px;
+line-height: 1.6;
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>3D COMIC STUDIO</h1>
+<p>Construye escenarios para tus cómics</p>
+</header>
+
+<main>
+<section class="panel">
+<h2>1. Importar escenario</h2>
+<label class="upload" for="imageInput">
++ Seleccionar fotografía
+</label>
+<input type="file" id="imageInput" accept="image/*">
+<img id="preview" alt="Imagen seleccionada">
+<p class="info" id="imageInfo">
+Selecciona una habitación, mansión,
+casa o cualquier escenario.
+</p>
+</section>
+
+<section class="panel">
+<h2>2. Espacio tridimensional</h2>
+<div id="viewer"></div>
+<div class="controls">
+<button onclick="rotate(-0.3)">↶ Girar</button>
+<button onclick="rotate(0.3)">Girar ↷</button>
+<button onclick="zoom(1.2)">Acercar +</button>
+<button onclick="zoom(0.8)">Alejar −</button>
+</div>
+<p class="info">
+Explora tu imagen en un visor 3D.
+</p>
+</section>
+
+<section class="panel">
+<h2>3. Herramientas del cómic</h2>
+<button onclick="alert('Herramienta de personajes en desarrollo')">
++ Agregar personaje
+</button>
+<button onclick="saveImage()" style="margin-top:8px">
+Guardar imagen
+</button>
+</section>
+</main>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const viewer = document.getElementById('viewer');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080e18);
+
+const camera = new THREE.PerspectiveCamera(
+50,
+viewer.clientWidth / viewer.clientHeight,
+0.1,
+100
+);
+
+camera.position.set(0, 0, 5);
+
+const renderer = new THREE.WebGLRenderer({
+antialias: true,
+preserveDrawingBuffer: true
+});
+
+renderer.setSize(
+viewer.clientWidth,
+viewer.clientHeight
+);
+
+renderer.setPixelRatio(
+Math.min(window.devicePixelRatio, 2)
+);
+
+viewer.appendChild(renderer.domElement);
+
+const geometry = new THREE.PlaneGeometry(4, 3);
+
+const material = new THREE.MeshBasicMaterial({
+color: 0x34445c,
+side: THREE.DoubleSide
+});
+
+const plane = new THREE.Mesh(geometry, material);
+scene.add(plane);
+
+let currentTexture = null;
+
+window.rotate = function(value) {
+plane.rotation.y += value;
+};
+
+window.zoom = function(value) {
+camera.position.z = Math.max(
+2,
+Math.min(10, camera.position.z / value)
+);
+};
+
+document.getElementById('imageInput')
+.addEventListener('change', function(event) {
+
+const file = event.target.files[0];
+
+if (!file) return;
+
+const url = URL.createObjectURL(file);
+
+const preview = document.getElementById('preview');
+
+preview.src = url;
+preview.style.display = 'block';
+
+document.getElementById('imageInfo').textContent =
+file.name + ' · ' +
+(file.size / 1024 / 1024).toFixed(2) + ' MB';
+
+new THREE.TextureLoader().load(url, function(texture) {
+
+if (currentTexture) {
+currentTexture.dispose();
+}
+
+currentTexture = texture;
+material.map = texture;
+material.color.set(0xffffff);
+material.needsUpdate = true;
+
+const ratio =
+texture.image.width / texture.image.height;
+
+plane.scale.set(
+Math.min(1.5, ratio),
+Math.min(1.5, 1 / ratio),
+1
+);
+});
+});
+
+window.saveImage = function() {
+renderer.render(scene, camera);
+
+const link = document.createElement('a');
+link.download = 'mi-escenario-3d.png';
+link.href = renderer.domElement.toDataURL('image/png');
+link.click();
+};
+
+function animate() {
+requestAnimationFrame(animate);
+renderer.render(scene, camera);
+}
+
+animate();
+
+window.addEventListener('resize', () => {
+const width = viewer.clientWidth;
+const height = viewer.clientHeight;
+
+camera.aspect = width / height;
+camera.updateProjectionMatrix();
+
+renderer.setSize(width, height);
+});
+</script>
+
+</body>
+</html>
